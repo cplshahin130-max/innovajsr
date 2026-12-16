@@ -1,0 +1,32 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>নোটিশ বোর্ড | INNOVA</title><style>
+body{margin:0;font-family:sans-serif;background:#f4f8f6;color:#14241c}header{background:#046a47;color:#fff;padding:16px}header a{color:#fff}
+main{max-width:640px;margin:auto;padding:16px}article,form{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+input,textarea,button{box-sizing:border-box;width:100%;margin:6px 0;padding:10px;font:inherit}button{background:#046a47;color:#fff;border:0;border-radius:8px}
+p{white-space:pre-wrap}[hidden]{display:none}</style></head><body>
+<header><a href="/">← হোম</a><h1>নোটিশ বোর্ড</h1></header><main><div id="list">লোড হচ্ছে…</div>
+<form id="add" hidden><input name="t" placeholder="শিরোনাম" required><textarea name="b" rows="4" placeholder="বিস্তারিত"></textarea><input name="f" type="file" accept=".pdf,.jpg,.jpeg,.png,.docx"><button>জমা দিন</button></form><div id="msg" role="status"></div></main>
+<script>
+const U='https://qtqgcehhvdzppfiilrqi.supabase.co',K='sb_publishable_wMMIXXQiMvW37GAX6c0ORQ_Z8ynDJzg';let tok='',role='',uid='';
+const boss=()=>role==='admin'||role==='principal',rep={Prefer:'return=representation','Content-Type':'application/json'};
+const $=i=>document.getElementById(i);
+async function api(path,o={}){const h={apikey:K,...o.headers};if(tok)h.Authorization='Bearer '+tok;
+const r=await fetch(U+path,{...o,headers:h});if(!r.ok)throw Error(r.status);const x=await r.text();return x?JSON.parse(x):null}
+function el(tag,text,parent){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+async function load(){try{const d=await api('/rest/v1/notices?select=*'+(tok?'':'&status=eq.approved')+'&order=created_at.desc');const L=$('list');parent.dispatchEvent(new Event('nw-refresh'));const w=d.filter(n=>n.status==='pending').length;document.querySelector('h1').textContent='নোটিশ বোর্ড'+(w?' ('+w.toLocaleString('bn-BD')+'টি অপেক্ষমাণ)':'');const last=d.find(n=>n.status==='approved');if(last)try{localStorage.setItem('noticeSeen',last.created_at)}catch{}L.textContent=d.length?'':'এখনো কোনো নোটিশ নেই।';
+for(const n of d){const a=el('article','',L);el('h3',n.title,a);el('small',new Date(n.created_at).toLocaleDateString('bn-BD'),a);el('p',n.body||'',a);
+if(n.file_path){const l=el('a','📎 '+n.file_name,a);l.href=U+'/storage/v1/object/public/notice-files/'+n.file_path;l.target='_blank'}
+if(n.status==='pending')el('p','⏳ অনুমোদনের অপেক্ষায়',a);if(n.status==='rejected')el('p','❌ বাতিল করা হয়েছে',a);
+if(boss()&&n.status!=='approved')el('button','অনুমোদন দিয়ে পাবলিশ করুন',a).onclick=async()=>{try{const r=await api('/rest/v1/notices?id=eq.'+n.id,{method:'PATCH',headers:rep,body:JSON.stringify({status:'approved'})});if(!r.length)throw 0;$('msg').textContent='অনুমোদন হয়েছে।';load()}catch{$('msg').textContent='অনুমোদন দেওয়া যায়নি।'}};
+if(boss()&&n.status==='pending')el('button','বাতিল (Reject) করুন',a).onclick=async()=>{if(!confirm('নোটিশটি বাতিল করবেন?'))return;try{const r=await api('/rest/v1/notices?id=eq.'+n.id,{method:'PATCH',headers:rep,body:JSON.stringify({status:'rejected'})});if(!r.length)throw 0;$('msg').textContent='নোটিশ বাতিল হয়েছে।';load()}catch{$('msg').textContent='বাতিল করা যায়নি।'}};
+if(role==='admin')el('button','এডিট করুন',a).onclick=async()=>{const t=prompt('শিরোনাম:',n.title);if(t===null||!t.trim())return;const b=prompt('বিস্তারিত:',n.body||'');if(b===null)return;try{const r=await api('/rest/v1/notices?id=eq.'+n.id,{method:'PATCH',headers:rep,body:JSON.stringify({title:t.trim(),body:b})});if(!r.length)throw 0;$('msg').textContent='পরিবর্তন সংরক্ষণ হয়েছে।';load()}catch{$('msg').textContent='এডিট করা যায়নি।'}};
+if(boss()||(role==='data_entry'&&n.status==='pending'&&n.created_by===uid))el('button','মুছুন',a).onclick=async()=>{if(!confirm('মুছে ফেলবেন?'))return;try{const r=await api('/rest/v1/notices?id=eq.'+n.id,{method:'DELETE',headers:rep});if(!r.length)throw 0;if(n.file_path)await api('/storage/v1/object/notice-files/'+n.file_path,{method:'DELETE'});load()}catch{$('msg').textContent='মোছা যায়নি।'}}}
+}catch{$('list').textContent='নোটিশ লোড করা যায়নি।'}}
+async function panel(){document.querySelector('header').hidden=true;const key='sb-qtqgcehhvdzppfiilrqi-auth-token';
+const read=()=>{try{return JSON.parse(localStorage.getItem(key)).access_token}catch{return''}};tok=read();
+try{role=await api('/rest/v1/rpc/lms_staff_role',{method:'POST'});if(!role)throw 0;uid=JSON.parse(atob(tok.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;$('add').hidden=false;$('add').querySelector('button').textContent=boss()?'পাবলিশ করুন':'অনুমোদনের জন্য পাঠান';setInterval(()=>tok=read(),10000)}catch{tok=role='';$('msg').textContent='অ্যাডমিন প্যানেলে আবার লগইন করুন।'}load()}
+$('add').onsubmit=async e=>{e.preventDefault();const f=e.target,file=f.f.files[0],btn=f.querySelector('button');btn.disabled=true;try{let path=null;
+if(file){path=crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase();await api('/storage/v1/object/notice-files/'+path,{method:'POST',headers:{'Content-Type':file.type},body:file})}
+await api('/rest/v1/notices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:f.t.value,body:f.b.value,file_path:path,file_name:file?file.name:null,status:boss()?'approved':'pending'})});f.reset();$('msg').textContent=boss()?'প্রকাশ হয়েছে।':'জমা হয়েছে, অনুমোদনের পর প্রকাশ হবে।';load()}catch{$('msg').textContent='প্রকাশ করা যায়নি।'}btn.disabled=false};
+new URLSearchParams(location.search).has('panel')?panel():load();
+</script></body></html>
