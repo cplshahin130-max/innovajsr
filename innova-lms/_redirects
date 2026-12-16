@@ -1,0 +1,2 @@
+# Netlify: send deep links (/about, /courses, /admin ...) to the app. Real files (study/, images/, assets/) are served first.
+/*    /index.html   200
